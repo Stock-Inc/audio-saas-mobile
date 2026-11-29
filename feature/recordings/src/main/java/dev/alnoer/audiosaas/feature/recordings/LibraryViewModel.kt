@@ -26,6 +26,9 @@ data class LibraryState(
     val error: String? = null,
     val editError: String? = null,
     val revision: Int = 0,
+    val query: String = "",
+    val hasMore: Boolean = false,
+    val loadingMore: Boolean = false,
 )
 
 @HiltViewModel
@@ -39,6 +42,9 @@ class LibraryViewModel @Inject constructor(
     val tagId get() = saved.get<String>("tagId")
     val sort get() = AudioSort.valueOf(saved.get<String>("sort") ?: AudioSort.NEWEST.name)
     private var load: Job? = null
+    private var searchJob: Job? = null
+    private var pageJob: Job? = null
+    private var offset = 0
     internal var workScope = viewModelScope
 
     fun filter(folder: String?, tag: String?, order: AudioSort = sort) {
@@ -51,14 +57,52 @@ class LibraryViewModel @Inject constructor(
 
     fun toggle(id: String) {
         val selected = mutable.value.selected
+        if (id !in selected && selected.size >= 100) {
+            mutable.value = mutable.value.copy(editError = "Можно выбрать не больше 100 записей.")
+            return
+        }
         mutable.value = mutable.value.copy(selected = if (id in selected) selected - id else selected + id)
     }
 
     fun clearSelection() { mutable.value = mutable.value.copy(selected = emptySet()) }
     fun clearEditError() { mutable.value = mutable.value.copy(editError = null) }
 
+    fun search(query: String) {
+        searchJob?.cancel()
+        load?.cancel()
+        pageJob?.cancel()
+        mutable.value = mutable.value.copy(query = query.take(200), selected = emptySet(), loading = true)
+        searchJob = workScope.launch {
+            kotlinx.coroutines.delay(300)
+            refresh()
+        }
+    }
+
+    fun loadMore() {
+        val current = mutable.value
+        if (!current.hasMore || current.loading || current.loadingMore) return
+        pageJob = workScope.launch {
+            mutable.value = mutable.value.copy(loadingMore = true, editError = null)
+            try {
+                val page = repository.search(current.query, offset)
+                offset += page.size
+                mutable.value = mutable.value.copy(audio = (mutable.value.audio + page).distinctBy { it.id },
+                    loadingMore = false, hasMore = page.size == 50)
+            } catch (e: CancellationException) { throw e
+            } catch (e: Exception) {
+                mutable.value = mutable.value.copy(loadingMore = false, editError = e.message)
+            }
+        }
+    }
+
+    fun rename(id: String, title: String) = mutate { repository.rename(id, title) }
+    fun delete(ids: Set<String>) = mutate {
+        if (ids.size == 1) repository.delete(ids.single()) else repository.deleteMany(ids)
+    }
+
     fun refresh() {
         load?.cancel()
+        pageJob?.cancel()
         load = workScope.launch {
             mutable.value = mutable.value.copy(loading = true, error = null)
             try {
@@ -67,9 +111,16 @@ class LibraryViewModel @Inject constructor(
                 if (folderId != null && folderId != "null" && folders.none { it.id == folderId }) saved["folderId"] = "null"
                 if (tagId != null && tags.none { it.id == tagId }) saved["tagId"] = null
                 val id = saved.get<String>("audioId")
-                val audio = if (id == null) repository.audio(folderId, tagId, sort) else listOf(repository.audioFile(id))
+                val query = mutable.value.query.trim()
+                val audio = when {
+                    id != null -> listOf(repository.audioFile(id))
+                    query.isNotEmpty() -> repository.search(query)
+                    else -> repository.audio(folderId, tagId, sort)
+                }
+                offset = audio.size
                 mutable.value = mutable.value.copy(audio = audio, folders = folders, tags = tags,
-                    selected = mutable.value.selected.intersect(audio.map { it.id }.toSet()), loading = false)
+                    selected = mutable.value.selected.intersect(audio.map { it.id }.toSet()), loading = false,
+                    loadingMore = false, hasMore = query.isNotEmpty() && audio.size == 50)
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
                 mutable.value = mutable.value.copy(loading = false, error = e.message ?: "Не удалось загрузить записи.")

@@ -11,6 +11,8 @@ data class AudioFile(
     val sizeBytes: Long,
     val createdAt: String,
     val errorMessage: String?,
+    val originalFilename: String = name,
+    val resultAvailable: Boolean = false,
 )
 
 enum class AudioSort(val label: String) {
@@ -33,6 +35,18 @@ interface LibraryRepository {
     suspend fun move(id: String, folderId: String?): AudioFile
     suspend fun moveMany(ids: Set<String>, folderId: String?): List<AudioFile>
     suspend fun assignTags(id: String, tagIds: Set<String>): AudioFile
+    suspend fun search(query: String, offset: Int = 0): List<AudioFile>
+    suspend fun rename(id: String, title: String): AudioFile
+    suspend fun trash(): List<TrashedAudio>
+    suspend fun delete(id: String)
+    suspend fun deleteMany(ids: Set<String>)
+    suspend fun restore(id: String): AudioFile
+    suspend fun restoreMany(ids: Set<String>): List<AudioFile>
+    suspend fun transcript(id: String): List<TranscriptSegment>
+    suspend fun editTranscript(id: String, edits: List<SegmentEdit>): List<TranscriptSegment>
+    suspend fun result(id: String): AudioResult
+    suspend fun export(id: String, format: ExportFormat): ByteArray
+    suspend fun currentUser(): LibraryUser
 }
 
 fun validatedName(name: String): String = name.trim().also {

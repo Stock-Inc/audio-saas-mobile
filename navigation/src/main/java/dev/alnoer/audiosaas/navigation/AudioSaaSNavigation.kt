@@ -46,7 +46,8 @@ private object AppRoute {
     const val OVERVIEW = "overview"
     const val HISTORY = "history"
     const val FOLDERS = "folders"
-    const val RESULT = "result"
+    const val RESULT = "result/{audioId}"
+    const val TRASH = "trash"
     const val AUDIO = "audio/{audioId}"
     const val UPLOAD = "upload"
     const val RECORD = "record"
@@ -195,7 +196,7 @@ fun AudioSaaSNavigation(modifier: Modifier = Modifier) {
         composable(AppRoute.OVERVIEW) {
             OverviewScreen(
                 onDestinationSelected = ::selectDestination,
-                onRecordingSelected = { navController.navigate(AppRoute.RESULT) },
+                onRecordingSelected = { id -> navController.navigate("audio/$id") },
                 onNewRecording = { navController.navigate(AppRoute.UPLOAD) },
                 onRecordVoice = { navController.navigate(AppRoute.RECORD) },
                 onViewAll = { navController.navigate(AppRoute.HISTORY) },
@@ -209,6 +210,7 @@ fun AudioSaaSNavigation(modifier: Modifier = Modifier) {
             HistoryScreen(
                 onDestinationSelected = ::selectDestination,
                 onRecordingSelected = { id -> navController.navigate("audio/$id") },
+                onTrash = { navController.navigate(AppRoute.TRASH) },
                 onNewRecording = { navController.navigate(AppRoute.UPLOAD) },
                 onRecordVoice = { navController.navigate(AppRoute.RECORD) },
                 modifier = Modifier,
@@ -232,7 +234,11 @@ fun AudioSaaSNavigation(modifier: Modifier = Modifier) {
             )
         }
         composable(AppRoute.AUDIO) {
-            RecordingOrganizationScreen(onBack = { navController.popBackStack() })
+            RecordingOrganizationScreen(onBack = { navController.popBackStack() },
+                onResult = { id -> navController.navigate("result/$id") })
+        }
+        composable(AppRoute.TRASH) {
+            dev.alnoer.audiosaas.feature.recordings.TrashScreen(onBack = { navController.popBackStack() })
         }
         composable(AppRoute.RESULT) {
             ResultScreen(

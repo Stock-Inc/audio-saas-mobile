@@ -85,10 +85,13 @@ internal fun recordingDate(value: String): String = try {
 @Composable
 fun RecordingOrganizationScreen(
     onBack: () -> Unit,
+    onResult: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
     var moving by rememberSaveable { mutableStateOf(false) }
     var tagging by rememberSaveable { mutableStateOf(false) }
     var seenRevision by rememberSaveable { mutableIntStateOf(state.revision) }
@@ -97,6 +100,9 @@ fun RecordingOrganizationScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     LaunchedEffect(state.revision) {
         if (seenRevision != state.revision) {
+            if (deleting) onBack()
+            deleting = false
+            renaming = false
             moving = false
             tagging = false
             seenRevision = state.revision
@@ -143,6 +149,13 @@ fun RecordingOrganizationScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
+                AudioButton("Результаты", { onResult(audio.id) }, modifier = Modifier.fillMaxWidth())
+                AudioButton("Переименовать", { viewModel.clearEditError(); renaming = true },
+                    modifier = Modifier.fillMaxWidth(), style = AudioButtonStyle.Outline, enabled = !state.busy)
+                AudioButton("В корзину", { deleting = true },
+                    modifier = Modifier.fillMaxWidth(), style = AudioButtonStyle.Destructive, enabled = !state.busy)
+                state.editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Text(audio.originalFilename, style = MaterialTheme.typography.bodySmall)
                 audio.errorMessage?.let { message ->
                     AudioLibraryMessage("Ошибка обработки", message, error = true)
                 }
@@ -234,6 +247,30 @@ fun RecordingOrganizationScreen(
                 }
             }
         }
+    }
+    if (renaming && audio != null) {
+        var title by rememberSaveable(audio.id) { mutableStateOf(audio.name) }
+        Dialog(onDismissRequest = { if (!state.busy) renaming = false }) {
+            AudioCard {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text("Название записи", style = MaterialTheme.typography.headlineMedium)
+                    dev.alnoer.audiosaas.core.designsystem.component.AudioTextField(
+                        title, { title = it.take(255) }, "Название", enabled = !state.busy)
+                    state.editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    AudioButton("Сохранить", { viewModel.rename(audio.id, title) },
+                        enabled = !state.busy && title.isNotBlank(), modifier = Modifier.fillMaxWidth())
+                    AudioButton("Отмена", { renaming = false }, enabled = !state.busy, style = AudioButtonStyle.Outline)
+                }
+            }
+        }
+    }
+    if (deleting && audio != null) {
+        dev.alnoer.audiosaas.core.designsystem.component.AudioConfirmationDialog(
+            "Переместить в корзину?", "Запись можно восстановить в течение 30 дней.", "В корзину",
+            onConfirm = { if (!state.busy) viewModel.delete(setOf(audio.id)) },
+            onDismiss = { if (!state.busy) deleting = false }, destructive = true,
+            busy = state.busy, errorMessage = state.editError,
+        )
     }
     OrganizationDialogs(
         state = state,

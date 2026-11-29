@@ -126,7 +126,7 @@ fun UploadScreen(
                         text = when (uiState) {
                             UploadUiState.Idle -> "АУДИО ИЛИ ВИДЕО"
                             UploadUiState.Uploading -> "ЗАГРУЗКА"
-                            UploadUiState.Success -> "ЗАГРУЖЕНО"
+                            is UploadUiState.Success -> "ЗАГРУЖЕНО"
                             is UploadUiState.Failure -> "НЕ УДАЛОСЬ ЗАГРУЗИТЬ"
                         },
                         style = MaterialTheme.typography.labelSmall,
@@ -141,7 +141,7 @@ fun UploadScreen(
                             )
                             StatusText("Загрузка файла…")
                         }
-                        UploadUiState.Success -> StatusText("Файл успешно загружен")
+                        is UploadUiState.Success -> StatusText(uiState.warning ?: "Файл успешно загружен")
                         is UploadUiState.Failure -> {
                             Text(
                                 text = uiState.message,
@@ -151,7 +151,7 @@ fun UploadScreen(
                         }
                     }
                     AudioButton(
-                        text = if (uiState == UploadUiState.Success) {
+                        text = if (uiState is UploadUiState.Success) {
                             "Выбрать другой файл"
                         } else {
                             "Выбрать файл"

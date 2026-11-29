@@ -22,6 +22,8 @@ android {
 
 dependencies {
     implementation(project(":core:auth"))
+    implementation(project(":core:library"))
+    implementation(libs.kotlinx.serialization.json)
     implementation(project(":core:designsystem"))
     implementation(project(":core:network"))
 

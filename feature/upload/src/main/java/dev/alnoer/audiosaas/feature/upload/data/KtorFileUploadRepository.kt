@@ -5,6 +5,8 @@ import dev.alnoer.audiosaas.feature.upload.BuildConfig
 import dev.alnoer.audiosaas.feature.upload.FileUploadRepository
 import dev.alnoer.audiosaas.feature.upload.UploadFile
 import io.ktor.client.HttpClient
+import io.ktor.client.statement.bodyAsText
+import kotlinx.serialization.json.*
 import io.ktor.client.request.accept
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.forms.MultiPartFormDataContent
@@ -24,7 +26,7 @@ class KtorFileUploadRepository @Inject constructor(
     private val accessTokenProvider: AccessTokenProvider,
 ) : FileUploadRepository {
 
-    override suspend fun upload(file: UploadFile) {
+    override suspend fun upload(file: UploadFile): String {
         val accessToken = checkNotNull(accessTokenProvider.validAccessToken()) {
             "Сессия истекла. Войдите снова."
         }
@@ -37,6 +39,7 @@ class KtorFileUploadRepository @Inject constructor(
         check(response.status.value == 202) {
             uploadFailureMessage(response.status.value)
         }
+        return Json.parseToJsonElement(response.bodyAsText()).jsonObject.getValue("id").jsonPrimitive.content
     }
 }
 

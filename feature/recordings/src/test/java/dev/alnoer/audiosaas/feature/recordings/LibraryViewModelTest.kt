@@ -3,6 +3,7 @@ package dev.alnoer.audiosaas.feature.recordings
 import androidx.lifecycle.SavedStateHandle
 import dev.alnoer.audiosaas.library.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -59,6 +60,47 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun failedDeleteRetainsSelectionAndRetryRemovesRows() {
+        val repository = FakeLibrary()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val model = LibraryViewModel(repository, SavedStateHandle()).also { it.workScope = scope }
+            model.refresh()
+            model.toggle("audio")
+            repository.failure = LibraryException(404, "Missing")
+            model.delete(setOf("audio"))
+            assertEquals(setOf("audio"), model.state.value.selected)
+            assertEquals(1, model.state.value.audio.size)
+            repository.failure = null
+            model.delete(setOf("audio"))
+            assertTrue(model.state.value.selected.isEmpty())
+            assertTrue(model.state.value.audio.isEmpty())
+            repeat(101) { model.toggle("id-$it") }
+            assertEquals(100, model.state.value.selected.size)
+        } finally { scope.cancel() }
+    }
+
+    @Test
+    fun searchDebouncesAndLoadsFollowingPageWithoutDuplicates() = runBlocking {
+        val repository = FakeLibrary()
+        repository.files = (1..51).map { repository.file.copy(id = "audio-$it") }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val model = LibraryViewModel(repository, SavedStateHandle()).also { it.workScope = scope }
+            model.search("old")
+            model.search("new")
+            withTimeout(3000) { model.state.first { !it.loading } }
+            assertEquals(listOf("new" to 0), repository.searchRequests)
+            assertEquals(50, model.state.value.audio.size)
+            assertTrue(model.state.value.hasMore)
+            model.loadMore()
+            assertEquals("new" to 50, repository.searchRequests.last())
+            assertEquals(51, model.state.value.audio.size)
+            assertFalse(model.state.value.hasMore)
+        } finally { scope.cancel() }
+    }
+
+    @Test
     fun tagClearingAndDuplicateSubmission() {
         val repository = FakeLibrary()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -86,6 +128,22 @@ private open class FakeLibrary : LibraryRepository {
     var createdParent: String? = null
     var failure: Exception? = null
     var gate: CompletableDeferred<Unit>? = null
+    val searchRequests = mutableListOf<Pair<String, Int>>()
+    override suspend fun search(query: String, offset: Int): List<AudioFile> {
+        searchRequests.add(query to offset)
+        return files.drop(offset).take(50)
+    }
+    override suspend fun rename(id: String, title: String): AudioFile = file.copy(name = validatedTitle(title))
+    override suspend fun trash(): List<TrashedAudio> = emptyList()
+    override suspend fun delete(id: String) { failure?.let { throw it }; files = files.filter { it.id != id } }
+    override suspend fun deleteMany(ids: Set<String>) { failure?.let { throw it }; files = files.filter { it.id !in ids } }
+    override suspend fun restore(id: String): AudioFile = file
+    override suspend fun restoreMany(ids: Set<String>): List<AudioFile> = files
+    override suspend fun transcript(id: String): List<TranscriptSegment> = emptyList()
+    override suspend fun editTranscript(id: String, edits: List<SegmentEdit>): List<TranscriptSegment> = emptyList()
+    override suspend fun result(id: String): AudioResult = error("Unused")
+    override suspend fun export(id: String, format: ExportFormat): ByteArray = byteArrayOf()
+    override suspend fun currentUser(): LibraryUser = LibraryUser("user", null, null)
     override suspend fun folders() = folderList
     override suspend fun children(parentId: String?) = folderList.filter { it.parentId == parentId }
     override suspend fun tags() = tagList

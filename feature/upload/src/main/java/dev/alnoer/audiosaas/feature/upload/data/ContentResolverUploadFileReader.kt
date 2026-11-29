@@ -17,9 +17,15 @@ class ContentResolverUploadFileReader @Inject constructor(
 
     override fun read(uri: String): UploadFile {
         val documentUri = uri.toUri()
+        try {
+            contentResolver.takePersistableUriPermission(documentUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: SecurityException) {
+            // Some providers grant only temporary access; upload remains available.
+        }
         val (name, size) = contentResolver.readMetadata(documentUri)
 
         return UploadFile(
+            localUri = uri,
             name = name,
             contentType = contentResolver.getType(documentUri) ?: "application/octet-stream",
             size = size,

@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 sealed interface UploadUiState {
     data object Idle : UploadUiState
     data object Uploading : UploadUiState
-    data object Success : UploadUiState
+    data class Success(val warning: String? = null) : UploadUiState
     data class Failure(val message: String) : UploadUiState
 }
 
@@ -31,8 +31,8 @@ class UploadViewModel @Inject constructor(
         _uiState.value = UploadUiState.Uploading
         viewModelScope.launch {
             try {
-                uploadFile(uri.toString())
-                _uiState.value = UploadUiState.Success
+                val receipt = uploadFile(uri.toString())
+                _uiState.value = UploadUiState.Success(receipt.localWarning)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {

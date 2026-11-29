@@ -82,9 +82,10 @@ internal class VoiceRecordingViewModel internal constructor(
         mutableState.value = state.value.copy(phase = RecordingPhase.Uploading, error = null)
         (scope ?: viewModelScope).launch {
             try {
-                uploadFile(UploadFile(file.name, voiceRecordingContentType(file), file.length(), file::inputStream))
+                val receipt = uploadFile(UploadFile(file.name, voiceRecordingContentType(file), file.length(),
+                    localUri = file.toURI().toString(), openStream = file::inputStream))
                 file.delete()
-                mutableState.value = state.value.copy(phase = RecordingPhase.Success, file = null)
+                mutableState.value = state.value.copy(phase = RecordingPhase.Success, file = null, error = receipt.localWarning)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {

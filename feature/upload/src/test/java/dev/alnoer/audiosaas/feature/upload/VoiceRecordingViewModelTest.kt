@@ -58,12 +58,13 @@ class VoiceRecordingViewModelTest {
         val recorder = FakeRecorder()
         var attempts = 0
         val repository = object : FileUploadRepository {
-            override suspend fun upload(file: UploadFile) {
+            override suspend fun upload(file: UploadFile): String {
                 assertEquals("audio/mp4", file.contentType)
                 assertEquals(3L, file.size)
                 assertEquals(3, file.openStream().use { it.readBytes().size })
                 attempts++
                 if (attempts == 1) error("Offline")
+                return "audio-id"
             }
         }
         val model = createModel(recorder, scope, repository)
@@ -87,7 +88,7 @@ class VoiceRecordingViewModelTest {
         recorder: VoiceRecorder,
         scope: CoroutineScope,
         repository: FileUploadRepository = object : FileUploadRepository {
-            override suspend fun upload(file: UploadFile) = Unit
+            override suspend fun upload(file: UploadFile) = "audio-id"
         },
     ) = VoiceRecordingViewModel(
         recorder,

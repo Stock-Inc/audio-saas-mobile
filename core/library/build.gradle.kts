@@ -14,6 +14,7 @@ android {
 
 dependencies {
     implementation(project(":core:auth"))
+    implementation(project(":core:local"))
     implementation(project(":core:network"))
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)

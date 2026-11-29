@@ -22,8 +22,10 @@ fun AudioConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = false,
+    busy: Boolean = false,
+    errorMessage: String? = null,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { if (!busy) onDismiss() }) {
         AudioCard {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
@@ -31,8 +33,10 @@ fun AudioConfirmationDialog(
             ) {
                 Text(title, style = MaterialTheme.typography.headlineMedium)
                 Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.audioColors.mutedForeground)
+                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 AudioButton(
-                    text = confirmLabel,
+                    text = if (busy) "Сохранение…" else confirmLabel,
+                    enabled = !busy,
                     onClick = onConfirm,
                     modifier = Modifier.fillMaxWidth(),
                     style = if (destructive) AudioButtonStyle.Destructive else AudioButtonStyle.Primary,
@@ -40,6 +44,7 @@ fun AudioConfirmationDialog(
                 )
                 AudioButton(
                     text = "Отмена",
+                    enabled = !busy,
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth(),
                     style = AudioButtonStyle.Outline,

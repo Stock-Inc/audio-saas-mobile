@@ -73,6 +73,7 @@ fun AudioLibraryRow(
     selected: Boolean? = null,
     actions: List<AudioMenuAction> = emptyList(),
     enabled: Boolean = true,
+    subtitleMaxLines: Int = 1,
 ) {
     AudioCard(modifier = modifier) {
         Row(
@@ -125,7 +126,7 @@ fun AudioLibraryRow(
                     if (subtitle.isNotEmpty()) {
                         Text(
                             text = subtitle,
-                            maxLines = 1,
+                            maxLines = subtitleMaxLines,
                             overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.audioColors.mutedForeground,
                             style = MaterialTheme.typography.bodySmall,

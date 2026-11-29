@@ -50,6 +50,18 @@ private open class FakeLibrary : LibraryRepository {
     var createdParent: String? = null
     var failure: Exception? = null
     var gate: CompletableDeferred<Unit>? = null
+    override suspend fun search(query: String, offset: Int): List<AudioFile> = files
+    override suspend fun rename(id: String, title: String): AudioFile = file.copy(name = validatedTitle(title))
+    override suspend fun trash(): List<TrashedAudio> = emptyList()
+    override suspend fun delete(id: String) { failure?.let { throw it }; files = files.filter { it.id != id } }
+    override suspend fun deleteMany(ids: Set<String>) { failure?.let { throw it }; files = files.filter { it.id !in ids } }
+    override suspend fun restore(id: String): AudioFile = file
+    override suspend fun restoreMany(ids: Set<String>): List<AudioFile> = files
+    override suspend fun transcript(id: String): List<TranscriptSegment> = emptyList()
+    override suspend fun editTranscript(id: String, edits: List<SegmentEdit>): List<TranscriptSegment> = emptyList()
+    override suspend fun result(id: String): AudioResult = error("Unused")
+    override suspend fun export(id: String, format: ExportFormat): ByteArray = byteArrayOf()
+    override suspend fun currentUser(): LibraryUser = LibraryUser("user", null, null)
     override suspend fun folders() = folderList
     override suspend fun children(parentId: String?) = folderList.filter { it.parentId == parentId }
     override suspend fun tags() = tagList

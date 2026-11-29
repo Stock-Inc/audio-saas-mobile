@@ -59,11 +59,13 @@ fun HistoryScreen(
     onRecordingSelected: (String) -> Unit,
     onNewRecording: () -> Unit,
     onRecordVoice: () -> Unit,
+    onTrash: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var search by rememberSaveable { mutableStateOf("") }
+    val search = state.query
+    var deleteIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var moveIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var tagAudioId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -72,12 +74,13 @@ fun HistoryScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     LaunchedEffect(state.revision) {
         if (seenRevision != state.revision) {
+            deleteIds = null
             moveIds = null
             tagAudioId = null
             seenRevision = state.revision
         }
     }
-    val visible = state.audio.filter { it.name.contains(search, true) }
+    val visible = state.audio
 
     AudioMainScaffold(
         selectedDestination = AudioDestination.Recordings,
@@ -91,6 +94,8 @@ fun HistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item { AudioPageTitle("История распознаваний") }
+                item { AudioTextAction("КОРЗИНА", onClick = onTrash) }
+                state.editError?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                 item {
                     AudioRecordingSourceButton(
                         onChooseFile = onNewRecording,
@@ -101,11 +106,11 @@ fun HistoryScreen(
                 item {
                     AudioTextField(
                         value = search,
-                        onValueChange = { search = it },
-                        placeholder = "Поиск по имени файла",
+                        onValueChange = viewModel::search,
+                        placeholder = "Поиск по названию и содержимому",
                     )
                 }
-                item {
+                if (search.isBlank()) item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LibraryDropdown(
                             label = when (viewModel.folderId) {
@@ -139,7 +144,7 @@ fun HistoryScreen(
                         LibraryDropdown(
                             label = viewModel.sort.label,
                             choices = AudioSort.entries.map { it.name to it.label },
-                            enabled = !state.busy,
+                            enabled = !state.busy && search.isBlank(),
                             modifier = Modifier.weight(1f),
                             onSelect = {
                                 viewModel.filter(
@@ -210,6 +215,7 @@ fun HistoryScreen(
                                 else onRecordingSelected(audio.id)
                             },
                             actions = listOf(
+                                AudioMenuAction("В корзину", { deleteIds = listOf(audio.id) }),
                                 AudioMenuAction("Переместить в папку", {
                                     viewModel.clearEditError()
                                     moveIds = listOf(audio.id)
@@ -222,6 +228,10 @@ fun HistoryScreen(
                         )
                     }
                 }
+            }
+            if (state.hasMore && !state.loading) {
+                AudioButton(if (state.loadingMore) "Загрузка…" else "Загрузить ещё", viewModel::loadMore,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), enabled = !state.loadingMore)
             }
             if (selecting) {
                 AudioCard {
@@ -241,6 +251,9 @@ fun HistoryScreen(
                                 style = MaterialTheme.typography.headlineSmall,
                             )
                         }
+                        AudioTextAction("УДАЛИТЬ", onClick = {
+                            if (!state.busy && state.selected.isNotEmpty()) deleteIds = state.selected.toList()
+                        })
                         AudioButton(
                             text = "Переместить",
                             onClick = {
@@ -255,6 +268,14 @@ fun HistoryScreen(
                 }
             }
         }
+    }
+    deleteIds?.let { ids ->
+        dev.alnoer.audiosaas.core.designsystem.component.AudioConfirmationDialog(
+            "Переместить в корзину?", "Выбрано: ${ids.size}. Записи можно восстановить в течение 30 дней.",
+            "В корзину", onConfirm = { if (!state.busy) viewModel.delete(ids.toSet()) },
+            onDismiss = { if (!state.busy) deleteIds = null }, destructive = true,
+            busy = state.busy, errorMessage = state.editError,
+        )
     }
     OrganizationDialogs(
         state, moveIds?.toSet(), tagAudioId, viewModel,
