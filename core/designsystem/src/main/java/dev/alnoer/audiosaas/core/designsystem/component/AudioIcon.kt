@@ -11,6 +11,7 @@ import dev.alnoer.audiosaas.core.designsystem.R
 enum class AudioIconAsset(@param:DrawableRes val resourceId: Int) {
     Add(R.drawable.ic_add),
     ArrowLeft(R.drawable.ic_arrow_left),
+    Refresh(R.drawable.ic_refresh),
     Folder(R.drawable.ic_folder),
     History(R.drawable.ic_history),
     Overview(R.drawable.ic_overview),

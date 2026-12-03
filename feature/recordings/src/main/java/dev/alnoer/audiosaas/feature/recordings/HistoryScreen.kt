@@ -45,7 +45,6 @@ import dev.alnoer.audiosaas.core.designsystem.component.AudioLibraryMessage
 import dev.alnoer.audiosaas.core.designsystem.component.AudioLibraryRow
 import dev.alnoer.audiosaas.core.designsystem.component.AudioMainScaffold
 import dev.alnoer.audiosaas.core.designsystem.component.AudioMenuAction
-import dev.alnoer.audiosaas.core.designsystem.component.AudioPageTitle
 import dev.alnoer.audiosaas.core.designsystem.component.AudioRecordingSourceButton
 import dev.alnoer.audiosaas.core.designsystem.component.AudioSectionHeading
 import dev.alnoer.audiosaas.core.designsystem.component.AudioTextAction
@@ -93,8 +92,20 @@ fun HistoryScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { AudioPageTitle("История распознаваний") }
-                item { AudioTextAction("КОРЗИНА", onClick = onTrash) }
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            "История распознаваний",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                        AudioTextAction("КОРЗИНА", onTrash, Modifier.heightIn(min = 48.dp))
+                    }
+                }
                 state.editError?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                 item {
                     AudioRecordingSourceButton(
@@ -180,13 +191,7 @@ fun HistoryScreen(
                     }
                 } else {
                     item {
-                        AudioSectionHeading("ЗАПИСИ") {
-                            Text(
-                                visible.size.toString(),
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
+                        AudioSectionHeading("ЗАПИСИ · ${visible.size}")
                     }
                     if (visible.isEmpty()) {
                         item {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,6 +42,7 @@ import dev.alnoer.audiosaas.core.designsystem.theme.audioColors
 @Composable
 fun UploadRoute(
     onBack: () -> Unit,
+    onUploaded: (String, String?) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: UploadViewModel = hiltViewModel(),
 ) {
@@ -48,7 +50,12 @@ fun UploadRoute(
     val documentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) viewModel.upload(uri)
+        if (uri != null) viewModel.upload(uri.toString())
+    }
+
+    LaunchedEffect(uiState) {
+        val success = uiState as? UploadUiState.Success ?: return@LaunchedEffect
+        onUploaded(success.audioId, success.warning)
     }
 
     var pickerOpened by rememberSaveable { mutableStateOf(false) }
@@ -79,7 +86,8 @@ fun UploadScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding(),
     ) {
         AudioTopBar(
             title = "Новая запись",

@@ -137,114 +137,13 @@ fun RecordingOrganizationScreen(
                     error = true, onRetry = viewModel::refresh,
                 )
             } else if (audio != null) {
-                AudioSectionHeading("АУДИОЗАПИСЬ") {
-                    AudioBadge(
-                        text = statusLabel(audio.status),
-                        style = if (audio.status == "FAILED") AudioBadgeStyle.Destructive
-                        else AudioBadgeStyle.Secondary,
-                    )
-                }
-                Text(
-                    text = audio.name,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                RecordingDetailsContent(
+                    state, onResult,
+                    onRename = { viewModel.clearEditError(); renaming = true },
+                    onDelete = { deleting = true },
+                    onMove = { viewModel.clearEditError(); moving = true },
+                    onTags = { viewModel.clearEditError(); tagging = true },
                 )
-                AudioButton("Результаты", { onResult(audio.id) }, modifier = Modifier.fillMaxWidth())
-                AudioButton("Переименовать", { viewModel.clearEditError(); renaming = true },
-                    modifier = Modifier.fillMaxWidth(), style = AudioButtonStyle.Outline, enabled = !state.busy)
-                AudioButton("В корзину", { deleting = true },
-                    modifier = Modifier.fillMaxWidth(), style = AudioButtonStyle.Destructive, enabled = !state.busy)
-                state.editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Text(audio.originalFilename, style = MaterialTheme.typography.bodySmall)
-                audio.errorMessage?.let { message ->
-                    AudioLibraryMessage("Ошибка обработки", message, error = true)
-                }
-                AudioCard {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        AudioSectionHeading("О ФАЙЛЕ")
-                        Text(
-                            text = Formatter.formatShortFileSize(
-                                LocalContext.current, audio.sizeBytes,
-                            ),
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
-                        Text(
-                            text = "Загружено " + recordingDate(audio.createdAt),
-                            color = MaterialTheme.audioColors.mutedForeground,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-                AudioCard {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        AudioSectionHeading("РАСПОЛОЖЕНИЕ")
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AudioIcon(
-                                AudioIconAsset.Folder, null, Modifier.size(24.dp),
-                                MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = audio.folder?.let { folderPath(it.id, state.folders) }
-                                    ?: "Без папки",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        AudioButton(
-                            text = "Переместить в папку",
-                            onClick = { viewModel.clearEditError(); moving = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !state.busy,
-                            style = AudioButtonStyle.Outline,
-                        )
-                    }
-                }
-                AudioCard {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        AudioSectionHeading("ТЕГИ")
-                        if (audio.tags.isEmpty()) {
-                            Text(
-                                "Добавьте теги, чтобы проще находить эту запись.",
-                                color = MaterialTheme.audioColors.mutedForeground,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        } else {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                audio.tags.forEach { tag ->
-                                    Text(
-                                        text = "# " + tag.name,
-                                        modifier = Modifier
-                                            .border(1.dp, MaterialTheme.audioColors.border)
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                            }
-                        }
-                        AudioButton(
-                            text = "Изменить теги",
-                            onClick = { viewModel.clearEditError(); tagging = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !state.busy,
-                            style = AudioButtonStyle.Outline,
-                        )
-                    }
-                }
             }
         }
     }
@@ -279,6 +178,134 @@ fun RecordingOrganizationScreen(
         viewModel = viewModel,
         onDismiss = { moving = false; tagging = false },
     )
+}
+
+@Composable
+internal fun RecordingDetailsContent(
+    state: LibraryState,
+    onResult: (String) -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onMove: () -> Unit,
+    onTags: () -> Unit,
+) {
+    val audio = state.audio.singleOrNull() ?: return
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        AudioSectionHeading("АУДИОЗАПИСЬ") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AudioBadge(
+                    text = statusLabel(audio.status),
+                    style = if (audio.status == "FAILED") AudioBadgeStyle.Destructive else AudioBadgeStyle.Secondary,
+                )
+                dev.alnoer.audiosaas.core.designsystem.component.AudioOverflowMenu(
+                    audio.name,
+                    listOf(
+                        dev.alnoer.audiosaas.core.designsystem.component.AudioMenuAction("Переименовать", onRename),
+                        dev.alnoer.audiosaas.core.designsystem.component.AudioMenuAction("В корзину", onDelete, destructive = true),
+                    ),
+                    enabled = !state.busy,
+                )
+            }
+        }
+        Text(
+            text = audio.name,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        AudioButton("Результаты", { onResult(audio.id) }, modifier = Modifier.fillMaxWidth())
+        state.editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Text(audio.originalFilename, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.audioColors.mutedForeground)
+        audio.errorMessage?.let { message ->
+            AudioLibraryMessage("Ошибка обработки", message, error = true)
+        }
+        AudioCard {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                AudioSectionHeading("О ФАЙЛЕ")
+                Text(
+                    text = Formatter.formatShortFileSize(
+                        LocalContext.current, audio.sizeBytes,
+                    ),
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                Text(
+                    text = "Загружено " + recordingDate(audio.createdAt),
+                    color = MaterialTheme.audioColors.mutedForeground,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        AudioCard {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                AudioSectionHeading("РАСПОЛОЖЕНИЕ")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AudioIcon(
+                        AudioIconAsset.Folder, null, Modifier.size(24.dp),
+                        MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = audio.folder?.let { folderPath(it.id, state.folders) }
+                            ?: "Без папки",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                AudioButton(
+                    text = "Переместить в папку",
+                    onClick = onMove,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.busy,
+                    style = AudioButtonStyle.Outline,
+                )
+            }
+        }
+        AudioCard {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                AudioSectionHeading("ТЕГИ")
+                if (audio.tags.isEmpty()) {
+                    Text(
+                        "Добавьте теги, чтобы проще находить эту запись.",
+                        color = MaterialTheme.audioColors.mutedForeground,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        audio.tags.forEach { tag ->
+                            Text(
+                                text = "# " + tag.name,
+                                modifier = Modifier
+                                    .border(1.dp, MaterialTheme.audioColors.border)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+                AudioButton(
+                    text = "Изменить теги",
+                    onClick = onTags,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.busy,
+                    style = AudioButtonStyle.Outline,
+                )
+            }
+        }
+    }
 }
 
 @Composable

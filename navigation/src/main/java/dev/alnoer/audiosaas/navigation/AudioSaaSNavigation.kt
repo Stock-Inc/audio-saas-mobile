@@ -46,7 +46,7 @@ private object AppRoute {
     const val OVERVIEW = "overview"
     const val HISTORY = "history"
     const val FOLDERS = "folders"
-    const val RESULT = "result/{audioId}"
+    const val RESULT = "result/{audioId}?uploadWarning={uploadWarning}"
     const val TRASH = "trash"
     const val AUDIO = "audio/{audioId}"
     const val UPLOAD = "upload"
@@ -225,11 +225,25 @@ fun AudioSaaSNavigation(modifier: Modifier = Modifier) {
             )
         }
         composable(AppRoute.RECORD) {
-            VoiceRecordingRoute(onBack = { navController.popBackStack() })
+            VoiceRecordingRoute(
+                onBack = { navController.popBackStack() },
+                onUploaded = { id, warning ->
+                    navController.navigate(uploadResultRoute(id, warning)) {
+                        popUpTo(AppRoute.RECORD) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
         }
         composable(AppRoute.UPLOAD) {
             UploadRoute(
                 onBack = { navController.popBackStack() },
+                onUploaded = { id, warning ->
+                    navController.navigate(uploadResultRoute(id, warning)) {
+                        popUpTo(AppRoute.UPLOAD) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
                 modifier = Modifier,
             )
         }
@@ -240,7 +254,14 @@ fun AudioSaaSNavigation(modifier: Modifier = Modifier) {
         composable(AppRoute.TRASH) {
             dev.alnoer.audiosaas.feature.recordings.TrashScreen(onBack = { navController.popBackStack() })
         }
-        composable(AppRoute.RESULT) {
+        composable(
+            AppRoute.RESULT,
+            arguments = listOf(navArgument("uploadWarning") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }),
+        ) {
             ResultScreen(
                 onBack = { navController.popBackStack() },
                 modifier = Modifier,

@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import dev.alnoer.audiosaas.core.designsystem.theme.AudioSaaSTheme
 import dev.alnoer.audiosaas.core.designsystem.theme.audioColors
 
@@ -69,9 +70,10 @@ fun AudioTopBar(
             text = title,
             color = MaterialTheme.audioColors.sidebarForeground,
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.offset(y = 2.dp)
+            modifier = Modifier.weight(1f).offset(y = 2.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.weight(1f))
         action?.invoke()
     }
 }

@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,9 +51,18 @@ import dev.alnoer.audiosaas.core.designsystem.component.AudioPageTitle
 import dev.alnoer.audiosaas.core.designsystem.component.AudioTopBar
 
 @Composable
-fun VoiceRecordingRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun VoiceRecordingRoute(
+    onBack: () -> Unit,
+    onUploaded: (String, String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val viewModel: VoiceRecordingViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.phase) {
+        if (state.phase == RecordingPhase.Success) {
+            onUploaded(checkNotNull(state.audioId), state.error)
+        }
+    }
     val context = LocalContext.current
     val activity = context.findActivity()
     val lifecycle = LocalLifecycleOwner.current.lifecycle

@@ -29,7 +29,11 @@ internal data class ResultState(
     val editText: String = "",
     val editSpeaker: String = "",
     val editError: String? = null,
-)
+    val uploadWarning: String? = null,
+) {
+    val processing: Boolean get() = audio?.let { !it.resultAvailable && it.status != "FAILED" } == true
+    val shouldPoll: Boolean get() = processing && !loading && !busy && editIndex == null && error == null
+}
 
 @HiltViewModel
 internal class ResultViewModel @Inject constructor(
@@ -40,45 +44,74 @@ internal class ResultViewModel @Inject constructor(
     val player: LocalAudioPlayer,
 ) : ViewModel() {
     private val id: String = checkNotNull(saved["audioId"])
-    private val mutable = MutableStateFlow(ResultState())
+    private val mutable = MutableStateFlow(ResultState(uploadWarning = saved["uploadWarning"]))
     val state = mutable.asStateFlow()
     private var load: Job? = null
+    private var resumed = false
     val dirty: Boolean get() = state.value.segments.find { it.index == state.value.editIndex }?.let {
         it.text != state.value.editText || it.speaker.orEmpty() != state.value.editSpeaker
     } ?: false
 
     init {
-        refresh()
         viewModelScope.launch {
             while (isActive) { delay(250); player.tick() }
         }
+    }
+
+    fun resume() {
+        resumed = true
+        refresh()
+    }
+
+    fun pause() {
+        resumed = false
+        load?.cancel()
+        player.pause()
     }
 
     fun refresh() {
         if (state.value.busy || state.value.editIndex != null) return
         load?.cancel()
         load = viewModelScope.launch {
-            mutable.value = state.value.copy(loading = true, error = null)
+            loadResult(silent = false)
+            pollProcessingResult({ resumed && state.value.shouldPoll }) {
+                loadResult(silent = true)
+            }
+        }
+    }
+
+    private suspend fun loadResult(silent: Boolean) {
+        if (!silent) mutable.value = state.value.copy(loading = true, error = null)
+        try {
+            val audio = repository.audioFile(id)
+            mutable.value = state.value.copy(audio = audio, loading = !silent || audio.resultAvailable)
+            if (!silent) {
+                try { player.prepare(local.uri(id)) }
+                catch (e: CancellationException) { throw e
+                } catch (_: Exception) { player.prepare(null) }
+            }
+            if (!audio.resultAvailable) {
+                mutable.value = state.value.copy(segments = emptyList(), analysis = null,
+                    transcriptError = null, analysisError = null)
+                return
+            }
             try {
-                val audio = repository.audioFile(id)
-                mutable.value = state.value.copy(audio = audio, loading = false)
+                mutable.value = state.value.copy(segments = repository.transcript(id), transcriptError = null)
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
-                mutable.value = state.value.copy(loading = false, error = e.message)
-                return@launch
+                mutable.value = state.value.copy(transcriptError = e.message ?: "Не удалось получить транскрипт.")
             }
-            try { player.prepare(local.uri(id)) }
-            catch (e: CancellationException) { throw e
-            } catch (_: Exception) { player.prepare(null) }
-            try {
-                val segments = repository.transcript(id)
-                mutable.value = state.value.copy(segments = segments, transcriptError = null)
-            } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { mutable.value = state.value.copy(transcriptError = e.message) }
             try {
                 mutable.value = state.value.copy(analysis = repository.result(id), analysisError = null)
             } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { mutable.value = state.value.copy(analysisError = e.message) }
+            } catch (e: Exception) {
+                mutable.value = state.value.copy(analysisError = e.message ?: "Не удалось получить анализ.")
+            }
+        } catch (e: CancellationException) { throw e
+        } catch (e: Exception) {
+            mutable.value = state.value.copy(error = e.message ?: "Не удалось получить запись.")
+        } finally {
+            if (currentCoroutineContext().isActive) mutable.value = state.value.copy(loading = false)
         }
     }
 

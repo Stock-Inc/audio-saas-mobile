@@ -76,6 +76,7 @@ class VoiceRecordingViewModelTest {
             assertTrue(recorder.file.exists())
             model.upload()
             withTimeout(5000) { model.state.first { it.phase == RecordingPhase.Success } }
+            assertEquals("audio-id", model.state.value.audioId)
             assertEquals(2, attempts)
             assertFalse(recorder.file.exists())
         } finally {

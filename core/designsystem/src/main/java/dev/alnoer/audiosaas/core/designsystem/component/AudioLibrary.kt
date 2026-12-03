@@ -150,7 +150,7 @@ fun AudioLibraryRow(
 }
 
 @Composable
-private fun AudioOverflowMenu(
+fun AudioOverflowMenu(
     title: String,
     actions: List<AudioMenuAction>,
     enabled: Boolean,
@@ -210,7 +210,11 @@ fun AudioLibraryMessage(
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (loading) LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.audioColors.border,
+            )
             Text(
                 text = title,
                 color = if (error) MaterialTheme.colorScheme.error

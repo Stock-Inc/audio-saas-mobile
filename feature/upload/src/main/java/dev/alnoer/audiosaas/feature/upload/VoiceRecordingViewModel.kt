@@ -20,6 +20,7 @@ internal data class VoiceRecordingState(
     val seconds: Long = 0,
     val file: File? = null,
     val error: String? = null,
+    val audioId: String? = null,
 )
 
 @HiltViewModel
@@ -85,7 +86,7 @@ internal class VoiceRecordingViewModel internal constructor(
                 val receipt = uploadFile(UploadFile(file.name, voiceRecordingContentType(file), file.length(),
                     localUri = file.toURI().toString(), openStream = file::inputStream))
                 file.delete()
-                mutableState.value = state.value.copy(phase = RecordingPhase.Success, file = null, error = receipt.localWarning)
+                mutableState.value = state.value.copy(phase = RecordingPhase.Success, file = null, error = receipt.localWarning, audioId = receipt.id)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {

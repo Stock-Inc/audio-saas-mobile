@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
+import dev.alnoer.audiosaas.core.designsystem.theme.audioColors
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -88,15 +90,37 @@ fun TrashScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val model: TrashViewModel = hiltViewModel()
     val state by model.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
+    TrashContent(state, onBack, model::refresh, model::toggle, { model.restore(state.selected) }, modifier)
+}
+
+@Composable
+internal fun TrashContent(
+    state: TrashState,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onToggle: (String) -> Unit,
+    onRestore: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
         AudioTopBar(title = "Корзина", showBrand = false,
-            navigationIcon = { AudioTextAction("НАЗАД", onClick = onBack) })
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    AudioIcon(AudioIconAsset.ArrowLeft, "Назад", Modifier.size(20.dp), MaterialTheme.colorScheme.onBackground)
+                }
+            },
+            action = {
+                IconButton(onClick = onRefresh, enabled = !state.busy && !state.loading) {
+                    AudioIcon(AudioIconAsset.Refresh, "Обновить корзину", Modifier.size(20.dp), MaterialTheme.audioColors.mutedForeground)
+                }
+            })
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { AudioPageTitle("Корзина") }
             item { Text("Записи хранятся 30 дней после удаления. Затем сервер удалит их окончательно.",
-                style = MaterialTheme.typography.bodyMedium) }
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.audioColors.mutedForeground) }
+            item { AudioSectionHeading("УДАЛЁННЫЕ ЗАПИСИ") }
             if (state.loading) item { AudioLibraryMessage("Загрузка", "Получаем корзину.", loading = true) }
-            state.error?.let { item { AudioLibraryMessage("Не удалось выполнить запрос", it, error = true, onRetry = model::refresh) } }
+            state.error?.let { item { AudioLibraryMessage("Не удалось выполнить запрос", it, error = true, onRetry = onRefresh) } }
             if (!state.loading && state.items.isEmpty() && state.error == null) item {
                 AudioLibraryMessage("Корзина пуста", "Удалённые записи появятся здесь.")
             }
@@ -107,15 +131,15 @@ fun TrashScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     subtitleMaxLines = 4,
                     selected = entry.audio.id in state.selected,
                     enabled = !state.busy,
-                    onClick = { model.toggle(entry.audio.id) },
+                    onClick = { onToggle(entry.audio.id) },
                 )
             }
         }
         if (state.selected.isNotEmpty()) AudioCard {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Выбрано: ${state.selected.size} / 100", style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AudioSectionHeading("ВЫБРАНО: ${state.selected.size} / 100")
                 AudioButton(if (state.busy) "Восстановление…" else "Восстановить выбранные",
-                    { model.restore(state.selected) }, enabled = !state.busy && !state.loading, modifier = Modifier.fillMaxWidth())
+                    onRestore, enabled = !state.busy && !state.loading, modifier = Modifier.fillMaxWidth())
             }
         }
     }
