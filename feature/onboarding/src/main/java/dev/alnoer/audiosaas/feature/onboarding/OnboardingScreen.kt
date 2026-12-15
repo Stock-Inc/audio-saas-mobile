@@ -43,7 +43,7 @@ private val OnboardingPages = listOf(
     AudioOnboardingPage(
         title = "Коротко о главном",
         description = "AI выделит ключевые мысли, решения и следующие шаги без лишнего шума.",
-        summary = "Модель на выбор",
+        summary = "Вы готовы?",
     ),
 )
 

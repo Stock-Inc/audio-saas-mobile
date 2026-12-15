@@ -71,7 +71,8 @@ class LibraryViewModel @Inject constructor(
         searchJob?.cancel()
         load?.cancel()
         pageJob?.cancel()
-        mutable.value = mutable.value.copy(query = query.take(200), selected = emptySet(), loading = true)
+        mutable.value = mutable.value.copy(query = query.take(200), selected = emptySet(), loading = true,
+            loadingMore = false, hasMore = false)
         searchJob = workScope.launch {
             kotlinx.coroutines.delay(300)
             refresh()
@@ -84,7 +85,7 @@ class LibraryViewModel @Inject constructor(
         pageJob = workScope.launch {
             mutable.value = mutable.value.copy(loadingMore = true, editError = null)
             try {
-                val page = repository.search(current.query, offset)
+                val page = repository.search(current.query.trim(), offset)
                 offset += page.size
                 mutable.value = mutable.value.copy(audio = (mutable.value.audio + page).distinctBy { it.id },
                     loadingMore = false, hasMore = page.size == 50)
@@ -106,12 +107,12 @@ class LibraryViewModel @Inject constructor(
         load = workScope.launch {
             mutable.value = mutable.value.copy(loading = true, error = null)
             try {
-                val folders = repository.folders()
-                val tags = repository.tags()
-                if (folderId != null && folderId != "null" && folders.none { it.id == folderId }) saved["folderId"] = "null"
-                if (tagId != null && tags.none { it.id == tagId }) saved["tagId"] = null
-                val id = saved.get<String>("audioId")
                 val query = mutable.value.query.trim()
+                val folders = if (query.isEmpty()) repository.folders() else mutable.value.folders
+                val tags = if (query.isEmpty()) repository.tags() else mutable.value.tags
+                if (query.isEmpty() && folderId != null && folderId != "null" && folders.none { it.id == folderId }) saved["folderId"] = "null"
+                if (query.isEmpty() && tagId != null && tags.none { it.id == tagId }) saved["tagId"] = null
+                val id = saved.get<String>("audioId")
                 val audio = when {
                     id != null -> listOf(repository.audioFile(id))
                     query.isNotEmpty() -> repository.search(query)

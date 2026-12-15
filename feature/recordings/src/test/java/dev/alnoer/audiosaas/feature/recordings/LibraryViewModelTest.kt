@@ -87,14 +87,16 @@ class LibraryViewModelTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
             val model = LibraryViewModel(repository, SavedStateHandle()).also { it.workScope = scope }
+            model.filter("parent", "tag")
+            repository.metadataFailure = true
             model.search("old")
-            model.search("new")
+            model.search("  план релиза  ")
             withTimeout(3000) { model.state.first { !it.loading } }
-            assertEquals(listOf("new" to 0), repository.searchRequests)
+            assertEquals(listOf("план релиза" to 0), repository.searchRequests)
             assertEquals(50, model.state.value.audio.size)
             assertTrue(model.state.value.hasMore)
             model.loadMore()
-            assertEquals("new" to 50, repository.searchRequests.last())
+            assertEquals("план релиза" to 50, repository.searchRequests.last())
             assertEquals(51, model.state.value.audio.size)
             assertFalse(model.state.value.hasMore)
         } finally { scope.cancel() }
@@ -144,9 +146,16 @@ private open class FakeLibrary : LibraryRepository {
     override suspend fun result(id: String): AudioResult = error("Unused")
     override suspend fun export(id: String, format: ExportFormat): ByteArray = byteArrayOf()
     override suspend fun currentUser(): LibraryUser = LibraryUser("user", null, null)
-    override suspend fun folders() = folderList
+    var metadataFailure = false
+    override suspend fun folders(): List<Folder> {
+        check(!metadataFailure) { "Folders unavailable" }
+        return folderList
+    }
     override suspend fun children(parentId: String?) = folderList.filter { it.parentId == parentId }
-    override suspend fun tags() = tagList
+    override suspend fun tags(): List<Tag> {
+        check(!metadataFailure) { "Tags unavailable" }
+        return tagList
+    }
     override suspend fun audio(folderId: String?, tagId: String?, sort: AudioSort): List<AudioFile> {
         requestedFolder = folderId
         gate?.await()

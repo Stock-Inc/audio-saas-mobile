@@ -125,11 +125,12 @@ fun AudioSaaSNavigation(modifier: Modifier = Modifier) {
             val authLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.StartActivityForResult(),
             ) { result ->
-                val intent = result.data ?: return@rememberLauncherForActivityResult
-                authViewModel.processAuthResult(intent)
+                authViewModel.processAuthResult(result.data)
             }
             val authState = authViewModel.authState.collectAsStateWithLifecycle().value
-            val authAvailable = authState is AuthState.NotStarted || authState is AuthState.Failure
+            val loginInProgress = authViewModel.loginInProgress.collectAsStateWithLifecycle().value
+            val authAvailable = !loginInProgress &&
+                (authState is AuthState.NotStarted || authState is AuthState.Failure)
 
             LaunchedEffect(authState) {
                 when (authState) {
@@ -169,8 +170,10 @@ fun AudioSaaSNavigation(modifier: Modifier = Modifier) {
                                     preferencesViewModel.setNotFirstTimeLaunch()
                                     authLauncher.launch(loginIntent)
                                 } catch (exception: CancellationException) {
+                                    authViewModel.cancelLogin()
                                     throw exception
                                 } catch (_: Exception) {
+                                    authViewModel.cancelLogin()
                                     snackbarHostState.showAudioSnackbar(
                                         message = "Не удалось сохранить настройки. Попробуйте ещё раз.",
                                         type = AudioSnackbarType.Error,

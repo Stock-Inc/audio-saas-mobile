@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.alnoer.audiosaas.feature.auth.domain.repository.AuthRepository
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
@@ -12,6 +14,26 @@ class AuthViewModel @Inject constructor(
 ) : ViewModel() {
     val authState = authRepository.authState
 
-    suspend fun getLoginIntent() = authRepository.getLoginIntent()
-    fun processAuthResult(intent: Intent) = authRepository.onAuthResult(intent)
+    private val startingLogin = MutableStateFlow(false)
+    val loginInProgress = startingLogin.asStateFlow()
+
+    suspend fun getLoginIntent(): Intent? {
+        if (startingLogin.value) return null
+        startingLogin.value = true
+        try {
+            return authRepository.getLoginIntent().also {
+                if (it == null) cancelLogin()
+            }
+        } catch (exception: Exception) {
+            cancelLogin()
+            throw exception
+        }
+    }
+
+    fun cancelLogin() { startingLogin.value = false }
+
+    fun processAuthResult(intent: Intent?) {
+        if (intent != null) authRepository.onAuthResult(intent)
+        cancelLogin()
+    }
 }
